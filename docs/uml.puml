@@ -1,0 +1,272 @@
+@startuml
+
+title Restaurant Order System - Elif Naz Ucal
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+
+package "Model" {
+
+    abstract class MenuItem {
+        - id : String
+        - name : String
+        - price : BigDecimal
+        + getId() : String
+        + getName() : String
+        + getPrice() : BigDecimal
+        + {abstract} getType() : MenuItemType
+    }
+
+    class Food {
+        + getType() : MenuItemType
+    }
+
+    class Drink {
+        + getType() : MenuItemType
+    }
+
+    class Dessert {
+        + getType() : MenuItemType
+    }
+
+    class Customer {
+        - id : String
+        - name : String
+        - email : String
+        + getId() : String
+        + getName() : String
+        + getEmail() : String
+    }
+
+    class OrderItem {
+        - menuItem : MenuItem
+        - quantity : int
+        + getMenuItem() : MenuItem
+        + getQuantity() : int
+        + getSubtotal() : BigDecimal
+    }
+
+    class Order {
+        - id : String
+        - customer : Customer
+        - orderDate : LocalDate
+        - items : List<OrderItem>
+        - status : OrderStatus
+        - payment : Optional<Payment>
+        - observers : List<OrderObserver>
+        - notificationErrors : List<String>
+        + addItem(item, quantity) : void
+        + removeItem(itemId, quantity) : void
+        + getTotal() : BigDecimal
+        + pay(strategy, date) : Payment
+        + cancel() : void
+        + addObserver(observer) : void
+        + removeObserver(observer) : void
+        + getNotificationErrors() : List<String>
+        + getId() : String
+        + getCustomer() : Customer
+        + getOrderDate() : LocalDate
+        + getItems() : List<OrderItem>
+        + getStatus() : OrderStatus
+        + getPayment() : Optional<Payment>
+        - ensurePending() : void
+        - changeStatus(status) : void
+        - notifyObservers(event) : void
+    }
+
+    class Payment {
+        - amount : BigDecimal
+        - method : PaymentMethod
+        - paymentDate : LocalDate
+        + getAmount() : BigDecimal
+        + getMethod() : PaymentMethod
+        + getPaymentDate() : LocalDate
+    }
+}
+
+package "Strategy Pattern" {
+
+    interface PaymentStrategy {
+        + pay(amount, date) : Payment
+    }
+
+    class CashPayment {
+        - receivedAmount : BigDecimal
+        + pay(amount, date) : Payment
+    }
+
+    class CreditCardPayment {
+        - availableLimit : BigDecimal
+        - authorized : boolean
+        + pay(amount, date) : Payment
+    }
+}
+
+package "Observer Pattern" {
+
+    interface OrderObserver {
+        + update(event) : void
+    }
+
+    class OrderEvent <<record>> {
+        - orderId : String
+        - previousStatus : OrderStatus
+        - newStatus : OrderStatus
+        - total : BigDecimal
+    }
+
+    class KitchenObserver {
+        - notifications : List<OrderEvent>
+        + update(event) : void
+        + getNotifications() : List<OrderEvent>
+    }
+
+    class CustomerObserver {
+        - notifications : List<OrderEvent>
+        + update(event) : void
+        + getNotifications() : List<OrderEvent>
+    }
+
+    class AccountingObserver {
+        - paymentRecords : List<OrderEvent>
+        + update(event) : void
+        + getPaymentRecords() : List<OrderEvent>
+        + getTotalRevenue() : BigDecimal
+    }
+}
+
+package "Simple Factory" {
+
+    class MenuItemFactory {
+        + createItem(type, id, name, price) : MenuItem
+    }
+}
+
+package "Service" {
+
+    class MenuService {
+        - menuItems : Map<String, MenuItem>
+        + addMenuItem(item) : void
+        + getMenuItem(id) : MenuItem
+        + getMenu() : List<MenuItem>
+        + getMenuByType(type) : List<MenuItem>
+        + removeMenuItem(id) : void
+    }
+
+    class OrderService {
+        - menuService : MenuService
+        - orders : Map<String, Order>
+        + createOrder(id, customer, date) : Order
+        + getOrder(id) : Order
+        + getOrders() : List<Order>
+        + addItemToOrder(orderId, itemId, quantity) : void
+        + removeItemFromOrder(orderId, itemId, quantity) : void
+        + getOrderTotal(orderId) : BigDecimal
+        + payOrder(orderId, strategy, date) : Payment
+        + cancelOrder(orderId) : void
+        + addObserverToOrder(orderId, observer) : void
+        + removeObserverFromOrder(orderId, observer) : void
+        + getOrderNotificationErrors(orderId) : List<String>
+    }
+}
+
+package "Enums" {
+
+    enum MenuItemType {
+        FOOD
+        DRINK
+        DESSERT
+    }
+
+    enum OrderStatus {
+        PENDING
+        PAID
+        CANCELLED
+    }
+
+    enum PaymentMethod {
+        CASH
+        CREDIT_CARD
+    }
+}
+
+package "Exception Hierarchy" {
+
+    class RuntimeException
+    class RestaurantException
+    class InvalidMenuItemException
+    class MenuItemNotFoundException
+    class InvalidQuantityException
+    class OrderNotFoundException
+    class InvalidOrderStateException
+    class EmptyOrderException
+    class PaymentFailedException
+    class InvalidCustomerException
+
+    RuntimeException <|-- RestaurantException
+    RestaurantException <|-- InvalidMenuItemException
+    RestaurantException <|-- MenuItemNotFoundException
+    RestaurantException <|-- InvalidQuantityException
+    RestaurantException <|-- OrderNotFoundException
+    RestaurantException <|-- InvalidOrderStateException
+    RestaurantException <|-- EmptyOrderException
+    RestaurantException <|-- PaymentFailedException
+    RestaurantException <|-- InvalidCustomerException
+}
+
+MenuItem <|-- Food
+MenuItem <|-- Drink
+MenuItem <|-- Dessert
+
+Order "0..*" --> "1" Customer
+Order "1" *-- "0..*" OrderItem
+OrderItem "0..*" --> "1" MenuItem
+Order "1" *-- "0..1" Payment
+
+PaymentStrategy <|.. CashPayment
+PaymentStrategy <|.. CreditCardPayment
+Order ..> PaymentStrategy
+PaymentStrategy ..> Payment
+
+OrderObserver <|.. KitchenObserver
+OrderObserver <|.. CustomerObserver
+OrderObserver <|.. AccountingObserver
+
+Order "0..*" --> "0..*" OrderObserver
+Order ..> OrderEvent : creates
+OrderObserver ..> OrderEvent
+
+KitchenObserver --> "0..*" OrderEvent
+CustomerObserver --> "0..*" OrderEvent
+AccountingObserver --> "0..*" OrderEvent
+
+MenuItemFactory ..> Food : creates
+MenuItemFactory ..> Drink : creates
+MenuItemFactory ..> Dessert : creates
+
+MenuService --> "0..*" MenuItem
+OrderService --> "0..*" Order
+OrderService --> MenuService
+OrderService ..> OrderObserver
+OrderService ..> PaymentStrategy
+
+MenuItem ..> MenuItemType
+MenuItemFactory ..> MenuItemType
+MenuService ..> MenuItemType
+Order --> OrderStatus
+Payment --> PaymentMethod
+OrderEvent ..> OrderStatus
+
+MenuItem ..> InvalidMenuItemException
+Customer ..> InvalidCustomerException
+OrderItem ..> InvalidQuantityException
+OrderItem ..> InvalidMenuItemException
+Order ..> RestaurantException
+Payment ..> PaymentFailedException
+MenuItemFactory ..> InvalidMenuItemException
+MenuService ..> MenuItemNotFoundException
+OrderService ..> OrderNotFoundException
+
+@enduml

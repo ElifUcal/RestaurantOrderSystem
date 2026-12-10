@@ -497,4 +497,102 @@ class OrderTest {
                 () -> order.getItems().clear()
         );
     }
+
+        @Test
+    void shouldRejectRemovingFromCancelledOrder() {
+
+        order.addItem(hamburger, 2);
+
+        order.cancel();
+
+        assertThrows(
+                InvalidOrderStateException.class,
+                () -> order.removeItem("F001", 1)
+        );
+    }
+
+    @Test
+    void shouldHaveNoPaymentAfterFailedPayment() {
+
+        order.addItem(hamburger, 2);
+
+        assertThrows(
+                PaymentFailedException.class,
+                () -> order.pay(
+                        new CashPayment(
+                                new BigDecimal("100")
+                        ),
+                        date
+                )
+        );
+
+        assertTrue(order.getPayment().isEmpty());
+    }
+
+    @Test
+    void shouldPreserveTotalAfterFailedPayment() {
+
+        order.addItem(hamburger, 2);
+
+        assertThrows(
+                PaymentFailedException.class,
+                () -> order.pay(
+                        new CashPayment(
+                                new BigDecimal("100")
+                        ),
+                        date
+                )
+        );
+
+        assertEquals(
+                new BigDecimal("500.00"),
+                order.getTotal()
+        );
+    }
+
+    @Test
+    void shouldRejectNullOrderId() {
+
+        assertThrows(
+                RestaurantException.class,
+                () -> new Order(null, customer, date)
+        );
+    }
+
+    @Test
+    void shouldHaveNoPaymentAfterCancellation() {
+
+        order.cancel();
+
+        assertTrue(order.getPayment().isEmpty());
+    }
+
+    @Test
+    void shouldUpdateTotalAfterRemovingItem() {
+
+        order.addItem(hamburger, 3);
+
+        order.removeItem("F001", 1);
+
+        assertEquals(
+                new BigDecimal("500.00"),
+                order.getTotal()
+        );
+    }
+
+    @Test
+    void shouldPreserveItemsAfterFailedRemoval() {
+
+        order.addItem(hamburger, 2);
+
+        assertThrows(
+                InvalidQuantityException.class,
+                () -> order.removeItem("F001", 5)
+        );
+
+        assertEquals(
+                2,
+                order.getItems().get(0).getQuantity()
+        );
+    }
 }

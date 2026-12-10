@@ -89,4 +89,60 @@ class MenuItemFactoryTest {
                         new BigDecimal("60")
                 ));
     }
+
+        @Test
+    void shouldRejectInvalidItemId() {
+
+        assertThrows(
+                InvalidMenuItemException.class,
+                () -> factory.createItem(
+                        MenuItemType.FOOD,
+                        "",
+                        "Hamburger",
+                        new BigDecimal("250")
+                )
+        );
+    }
+
+    @Test
+    void shouldPreserveCreatedItemId() {
+
+        MenuItem item = factory.createItem(
+                MenuItemType.FOOD,
+                "F001",
+                "Hamburger",
+                new BigDecimal("250.00")
+        );
+
+        assertEquals("F001", item.getId());
+    }
+
+    @Test
+    void shouldPreserveCreatedItemName() {
+
+        MenuItem item = factory.createItem(
+                MenuItemType.DRINK,
+                "D001",
+                "Cola",
+                new BigDecimal("60.00")
+        );
+
+        assertEquals("Cola", item.getName());
+    }
+
+    @Test
+    void shouldPreserveCreatedItemPrice() {
+
+        MenuItem item = factory.createItem(
+                MenuItemType.DESSERT,
+                "S001",
+                "Cheesecake",
+                new BigDecimal("150.00")
+        );
+
+        assertEquals(
+                new BigDecimal("150.00"),
+                item.getPrice()
+        );
+    }
 }
