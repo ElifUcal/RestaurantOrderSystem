@@ -11,6 +11,7 @@ import restaurant.enums.PaymentMethod;
 import restaurant.exception.*;
 import restaurant.model.*;
 import restaurant.payment.*;
+import restaurant.observer.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -436,6 +437,222 @@ class OrderServiceTest {
         assertThrows(
                 InvalidOrderStateException.class,
                 () -> orderService.cancelOrder("ORD001")
+        );
+    }
+
+        @Test
+    void shouldAddObserverToOrder() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        orderService.addObserverToOrder(
+                "ORD001", kitchen
+        );
+
+        orderService.addItemToOrder(
+                "ORD001", "F001", 1
+        );
+
+        orderService.payOrder(
+                "ORD001",
+                new CashPayment(
+                        new BigDecimal("500")
+                ),
+                date
+        );
+
+        assertEquals(
+                1,
+                kitchen.getNotifications().size()
+        );
+    }
+
+    @Test
+    void shouldRemoveObserverFromOrder() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        orderService.addObserverToOrder(
+                "ORD001", kitchen
+        );
+
+        orderService.removeObserverFromOrder(
+                "ORD001", kitchen
+        );
+
+        orderService.cancelOrder("ORD001");
+
+        assertTrue(
+                kitchen.getNotifications().isEmpty()
+        );
+    }
+
+    @Test
+    void shouldRejectObserverForUnknownOrder() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        assertThrows(
+                OrderNotFoundException.class,
+                () -> orderService.addObserverToOrder(
+                        "UNKNOWN", kitchen
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectNullObserver() {
+
+        assertThrows(
+                RestaurantException.class,
+                () -> orderService.addObserverToOrder(
+                        "ORD001", null
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectRemovingObserverFromUnknownOrder() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        assertThrows(
+                OrderNotFoundException.class,
+                () -> orderService.removeObserverFromOrder(
+                        "UNKNOWN", kitchen
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectRemovingNullObserver() {
+
+        assertThrows(
+                RestaurantException.class,
+                () -> orderService.removeObserverFromOrder(
+                        "ORD001", null
+                )
+        );
+    }
+
+    @Test
+    void shouldNotifyObserversThroughOrderService() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        CustomerObserver customerObserver =
+                new CustomerObserver();
+
+        AccountingObserver accounting =
+                new AccountingObserver();
+
+        orderService.addObserverToOrder(
+                "ORD001", kitchen
+        );
+
+        orderService.addObserverToOrder(
+                "ORD001", customerObserver
+        );
+
+        orderService.addObserverToOrder(
+                "ORD001", accounting
+        );
+
+        orderService.addItemToOrder(
+                "ORD001", "F001", 2
+        );
+
+        orderService.payOrder(
+                "ORD001",
+                new CashPayment(
+                        new BigDecimal("1000")
+                ),
+                date
+        );
+
+        assertAll(
+                () -> assertEquals(
+                        1,
+                        kitchen.getNotifications().size()
+                ),
+                () -> assertEquals(
+                        1,
+                        customerObserver.getNotifications().size()
+                ),
+                () -> assertEquals(
+                        new BigDecimal("500.00"),
+                        accounting.getTotalRevenue()
+                )
+        );
+    }
+
+    @Test
+    void shouldReturnEmptyNotificationErrors() {
+
+        assertTrue(
+                orderService.getOrderNotificationErrors(
+                        "ORD001"
+                ).isEmpty()
+        );
+    }
+
+    @Test
+    void shouldReturnObserverNotificationErrors() {
+
+        OrderObserver failingObserver = event -> {
+            throw new RestaurantException(
+                    "Notification failed."
+            );
+        };
+
+        orderService.addObserverToOrder(
+                "ORD001", failingObserver
+        );
+
+        orderService.cancelOrder("ORD001");
+
+        assertEquals(
+                1,
+                orderService.getOrderNotificationErrors(
+                        "ORD001"
+                ).size()
+        );
+    }
+
+    @Test
+    void shouldRejectNotificationErrorsForUnknownOrder() {
+
+        assertThrows(
+                OrderNotFoundException.class,
+                () -> orderService.getOrderNotificationErrors(
+                        "UNKNOWN"
+                )
+        );
+    }
+
+    @Test
+    void shouldNotNotifyObserverOfDifferentOrder() {
+
+        KitchenObserver kitchen =
+                new KitchenObserver();
+
+        orderService.createOrder(
+                "ORD002", customer, date
+        );
+
+        orderService.addObserverToOrder(
+                "ORD001", kitchen
+        );
+
+        orderService.cancelOrder("ORD002");
+
+        assertTrue(
+                kitchen.getNotifications().isEmpty()
         );
     }
 }

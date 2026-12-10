@@ -9,6 +9,7 @@ import java.util.Map;
 import restaurant.exception.*;
 import restaurant.model.*;
 import restaurant.payment.PaymentStrategy;
+import restaurant.observer.OrderObserver;
 
 public class OrderService {
 
@@ -111,5 +112,29 @@ public class OrderService {
     public void cancelOrder(String orderId) {
 
         getOrder(orderId).cancel();
+    }
+
+    public void addObserverToOrder(
+            String orderId,
+            OrderObserver observer
+    ) {
+
+        getOrder(orderId).addObserver(observer);
+    }
+
+    public void removeObserverFromOrder(
+            String orderId,
+            OrderObserver observer
+    ) {
+
+        getOrder(orderId).removeObserver(observer);
+    }
+
+    public List<String> getOrderNotificationErrors(
+            String orderId
+    ) {
+
+        return getOrder(orderId)
+                .getNotificationErrors();
     }
 }
